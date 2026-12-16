@@ -1,0 +1,449 @@
+/* Bluebird Dubwise — rasta identity, dark stage UI.
+   Spacing tokens follow the Open Props scale (inlined, no CDN). */
+:root {
+  --bg: #141311;
+  --panel: #1e1c19;
+  --panel-2: #26231f;
+  --line: #3a362f;
+  --text: #f4efe4;
+  --muted: #b8b0a0;
+  --green: #1e9e4a;
+  --gold: #f2b705;
+  --red: #d62828;
+  --size-1: 4px;
+  --size-2: 8px;
+  --size-3: 16px;
+  --radius-2: 8px;
+  --radius-3: 12px;
+  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans",
+    "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body { height: 100%; }
+
+body {
+  font-family: var(--font);
+  background: var(--bg);
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  padding: 0 max(var(--size-3), env(safe-area-inset-right))
+           max(var(--size-2), env(safe-area-inset-bottom))
+           max(var(--size-3), env(safe-area-inset-left));
+  overflow: hidden;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button { font-family: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+button:focus-visible, select:focus-visible, input:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+/* Rasta stripes: three solid bars, the app's identity mark. */
+.rasta-stripes {
+  display: flex;
+  height: 6px;
+  margin: 0 calc(-1 * max(var(--size-3), env(safe-area-inset-left)))
+          0 calc(-1 * max(var(--size-3), env(safe-area-inset-right)));
+  flex: none;
+}
+.rasta-stripes span { flex: 1; }
+.rasta-stripes .g { background: var(--green); }
+.rasta-stripes .y { background: var(--gold); }
+.rasta-stripes .r { background: var(--red); }
+
+/* Header */
+.app-header {
+  display: flex;
+  align-items: center;
+  gap: var(--size-3);
+  padding: var(--size-2) 0;
+  flex: none;
+}
+.logo {
+  width: 52px; height: 52px;
+  object-fit: cover;
+  border-radius: var(--radius-2);
+  border: 2px solid var(--gold);
+  flex: none;
+}
+.title-block { flex: 1; min-width: 0; }
+.title-block h1 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.title-block h1 span { color: var(--gold); }
+.subtitle { color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+
+.header-actions { display: flex; gap: var(--size-2); flex: none; }
+.header-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--panel);
+  font-size: 0.68rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.header-btn svg { width: 20px; height: 20px; }
+.header-btn:active { background: var(--panel-2); }
+
+/* Song selector */
+.song-bar {
+  display: flex;
+  align-items: stretch;
+  gap: var(--size-2);
+  padding-bottom: var(--size-2);
+  flex: none;
+}
+.nav-btn {
+  width: 48px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+}
+.nav-btn svg { width: 22px; height: 22px; }
+.nav-btn:active { background: var(--panel-2); }
+#songSelect {
+  flex: 1;
+  min-width: 0;
+  font-family: inherit;
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  padding: 10px var(--size-3);
+  text-align: center;
+}
+
+/* Transport */
+.transport {
+  display: flex;
+  align-items: center;
+  gap: var(--size-3);
+  padding-bottom: var(--size-2);
+  flex: none;
+}
+.play-btn {
+  width: 60px; height: 60px;
+  border-radius: 50%;
+  background: var(--green);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border: 3px solid var(--gold);
+}
+.play-btn svg { width: 30px; height: 30px; }
+.play-btn:disabled { opacity: 0.35; cursor: wait; }
+.play-btn.playing { background: var(--red); }
+.stop-btn {
+  width: 44px; height: 44px;
+  border-radius: var(--radius-2);
+  border: 1px solid var(--line);
+  background: var(--panel);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.stop-btn svg { width: 20px; height: 20px; }
+.seek-block { flex: 1; min-width: 0; }
+#seekBar {
+  width: 100%;
+  height: 28px;
+  accent-color: var(--gold);
+  cursor: pointer;
+}
+.time-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.load-status { color: var(--gold); font-weight: 700; font-size: 0.8rem; }
+.load-status.ready { color: var(--green); }
+
+/* Mixer layout — portrait: channels 3x2, then master row, then FX row. */
+.mixer {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2);
+}
+.channels {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  gap: var(--size-2);
+}
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-2);
+  flex: none;
+}
+.master {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--size-2);
+  height: 92px;
+}
+.fx-pads {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--size-2);
+  height: 64px;
+}
+
+/* Pads (channel + master share the swipe-pad look) */
+.pad {
+  position: relative;
+  overflow: hidden;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--accent, var(--gold));
+  border-radius: var(--radius-3);
+  touch-action: none;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+.pad .fill {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 0%;
+  background: var(--accent, var(--gold));
+  opacity: 0.28;
+  pointer-events: none;
+}
+.pad.off .fill { opacity: 0.07; }
+.pad.off .pad-label, .pad.off .pad-value { color: var(--muted); }
+.pad-head {
+  position: relative;
+  padding: 8px 10px 0;
+  pointer-events: none;
+}
+.pad-label {
+  font-size: 1rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  line-height: 1.25;
+}
+.pad-value {
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  line-height: 1.4;
+}
+.pad-state {
+  position: absolute;
+  top: 8px; right: 10px;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--accent, var(--gold));
+  pointer-events: none;
+}
+.pad.off .pad-state { background: var(--line); }
+
+/* Per-channel effect buttons */
+.pad-fx {
+  position: relative;
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 6px;
+}
+.fx-btn {
+  position: relative;
+  overflow: hidden;
+  height: 40px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: rgba(20, 19, 17, 0.72);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+}
+.fx-btn .fx-fill {
+  position: absolute;
+  left: 0; bottom: 0;
+  height: 4px;
+  width: 0%;
+  background: var(--gold);
+  pointer-events: none;
+}
+.fx-btn.on { color: var(--text); border-color: var(--gold); }
+.fx-btn .fx-val {
+  font-size: 0.62rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.fx-btn span:first-child { pointer-events: none; }
+
+/* Sound-effect pads */
+.fx-pad {
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--accent, var(--red));
+  border-radius: var(--radius-3);
+  background: var(--panel-2);
+  font-size: 0.95rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  touch-action: none;
+}
+.fx-pad:active, .fx-pad.held { background: var(--accent, var(--red)); color: #fff; }
+
+.hint {
+  flex: none;
+  padding-top: var(--size-2);
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+  line-height: 1.6;
+}
+
+/* Install help panel */
+.panel-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.66);
+  display: grid;
+  place-items: center;
+  padding: var(--size-3);
+  z-index: 20;
+}
+.panel-backdrop[hidden] { display: none; }
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--gold);
+  border-radius: var(--radius-3);
+  max-width: 440px;
+  width: 100%;
+  max-height: 88dvh;
+  overflow-y: auto;
+  padding: 20px;
+  line-height: 1.8;
+  font-size: 0.95rem;
+}
+.panel h2 { font-size: 1.2rem; margin-bottom: 4px; }
+.panel h3 { font-size: 1rem; margin: 14px 0 2px; color: var(--gold); }
+.panel ol { padding-left: 1.4em; }
+.panel-actions {
+  display: flex;
+  gap: var(--size-2);
+  margin-top: 18px;
+}
+.panel-primary, .panel-close {
+  flex: 1;
+  padding: 12px;
+  border-radius: var(--radius-2);
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+.panel-primary { background: var(--green); color: #fff; }
+.panel-close { border: 1px solid var(--line); background: var(--panel-2); }
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+  font-size: 0.9rem;
+  padding: 10px 18px;
+  border-radius: 999px;
+  z-index: 30;
+  white-space: nowrap;
+}
+.toast[hidden] { display: none; }
+
+/* Landscape: channels in one tall row, master + FX in a right column.
+   The master section keeps a fixed-width column so it never gets crushed. */
+@media (orientation: landscape) {
+  .app-header { padding: 4px 0; }
+  .logo { width: 38px; height: 38px; }
+  .title-block h1 { font-size: 1.05rem; }
+  .subtitle { display: none; }
+  .header-btn { flex-direction: row; padding: 6px 10px; font-size: 0.75rem; }
+  .header-btn svg { width: 16px; height: 16px; }
+  .song-bar { padding-bottom: 4px; }
+  #songSelect { font-size: 1rem; padding: 5px var(--size-3); }
+  .nav-btn { width: 42px; }
+  .transport { padding-bottom: 4px; }
+  .play-btn { width: 46px; height: 46px; }
+  .play-btn svg { width: 24px; height: 24px; }
+  .stop-btn { width: 38px; height: 38px; }
+  #seekBar { height: 20px; }
+  .hint { display: none; }
+
+  .mixer {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .channels {
+    grid-template-columns: repeat(6, 1fr);
+    grid-template-rows: 1fr;
+  }
+  .side {
+    width: 216px;
+    flex: none;
+  }
+  .master {
+    flex: 1;
+    height: auto;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+  }
+  .fx-pads {
+    height: auto;
+    flex: none;
+    grid-template-columns: repeat(2, 1fr);
+    grid-template-rows: repeat(2, 52px);
+  }
+  .pad-label { font-size: 0.9rem; }
+  .pad-fx { grid-template-columns: 1fr; }
+  .fx-btn { height: 34px; flex-direction: row; gap: 6px; }
+}
+
+/* Short portrait screens: keep everything reachable without scrolling. */
+@media (orientation: portrait) and (max-height: 700px) {
+  .logo { width: 42px; height: 42px; }
+  .subtitle { display: none; }
+  .master { height: 80px; }
+  .fx-pads { height: 54px; }
+  .hint { display: none; }
+}

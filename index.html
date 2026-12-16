@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Bluebird Dubwise</title>
+<meta name="description" content="奄美のシマウタバンド Bluebird Amami の全14曲をダブミックスできるWebアプリ。">
+<meta name="theme-color" content="#141311">
+<link rel="icon" href="assets/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dubwise">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="rasta-stripes" aria-hidden="true"><span class="g"></span><span class="y"></span><span class="r"></span></div>
+
+<header class="app-header">
+  <img class="logo" src="assets/bluebird_logo.webp" alt="Bluebird Amami">
+  <div class="title-block">
+    <h1>BLUEBIRD <span>DUBWISE</span></h1>
+    <p class="subtitle">Bluebird Amami 全14曲ダブミキサー</p>
+  </div>
+  <div class="header-actions">
+    <button id="shareBtn" class="header-btn" type="button" aria-label="このアプリをシェア">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
+      <span>シェア</span>
+    </button>
+    <button id="installBtn" class="header-btn" type="button" aria-label="ホーム画面に追加する方法">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
+      <span>ホーム画面に追加</span>
+    </button>
+  </div>
+</header>
+
+<section class="song-bar" aria-label="曲選択">
+  <button id="prevSong" class="nav-btn" type="button" aria-label="前の曲">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
+  </button>
+  <select id="songSelect" aria-label="曲を選ぶ"></select>
+  <button id="nextSong" class="nav-btn" type="button" aria-label="次の曲">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg>
+  </button>
+</section>
+
+<section class="transport" aria-label="再生操作">
+  <button id="playBtn" class="play-btn" type="button" aria-label="再生" disabled>
+    <svg id="playIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4.5v15l13-7.5z"/></svg>
+    <svg id="pauseIcon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+  </button>
+  <button id="stopBtn" class="stop-btn" type="button" aria-label="停止">
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+  </button>
+  <div class="seek-block">
+    <input id="seekBar" type="range" min="0" max="1000" value="0" step="1" aria-label="再生位置" disabled>
+    <div class="time-row">
+      <span id="elapsed">0:00</span>
+      <span id="loadStatus" class="load-status" role="status">読み込み中…</span>
+      <span id="duration">0:00</span>
+    </div>
+  </div>
+</section>
+
+<main class="mixer">
+  <section id="channels" class="channels" aria-label="チャンネル"></section>
+  <aside class="side">
+    <section id="master" class="master" aria-label="マスター"></section>
+    <section id="fxPads" class="fx-pads" aria-label="効果音"></section>
+  </aside>
+</main>
+
+<p class="hint">パッドをタップでON/OFF、上下スワイプで量を調整。TIMEはタップでタップテンポ。</p>
+
+<div id="installPanel" class="panel-backdrop" hidden>
+  <div class="panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
+    <h2 id="installTitle">ホーム画面に追加</h2>
+    <p>ホーム画面に追加すると、アプリのように全画面で起動できます。</p>
+    <h3>iPhone（Safari）</h3>
+    <ol>
+      <li>画面下の共有アイコン（四角から矢印が出たマーク）をタップ</li>
+      <li>「ホーム画面に追加」を選ぶ</li>
+      <li>右上の「追加」をタップ</li>
+    </ol>
+    <h3>Android（Chrome）</h3>
+    <ol>
+      <li>右上のメニュー（点が縦に3つ）をタップ</li>
+      <li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li>
+    </ol>
+    <div class="panel-actions">
+      <button id="installNowBtn" class="panel-primary" type="button" hidden>今すぐ追加する</button>
+      <button id="installCloseBtn" class="panel-close" type="button">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="app.js"></script>
+</body>
+</html>
