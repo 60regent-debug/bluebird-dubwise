@@ -466,3 +466,5 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   z-index: 2;
 }
 .solo-btn.on { background: var(--gold); border-color: var(--gold); color: #141311; }
+
+.header-btn[hidden] { display: none; }
