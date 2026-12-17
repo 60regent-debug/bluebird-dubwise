@@ -945,12 +945,23 @@ function buildFxPads() {
 
 /* ---------- Share & home-screen install ---------- */
 let toastTimer = null;
-function showToast(message) {
+function showToast(message, ms = 2600) {
   const toast = $('toast');
   toast.textContent = message;
   toast.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toast.hidden = true; }, 2600);
+  toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
+}
+
+// One-time gentle tip: the mixer is easier to play in landscape.
+function maybeShowLandscapeTip() {
+  const portrait = window.matchMedia('(orientation: portrait)').matches;
+  if (!portrait || window.innerWidth > 700) return;
+  try {
+    if (localStorage.getItem('bbdw_landscape_tip')) return;
+    localStorage.setItem('bbdw_landscape_tip', '1');
+  } catch (_) { /* private mode: show anyway */ }
+  setTimeout(() => showToast('スマホを横向きにすると操作しやすいです', 5000), 1500);
 }
 
 async function shareApp() {
@@ -1065,6 +1076,7 @@ function init() {
   buildMaster();
   buildFxPads();
   initShareAndInstall();
+  maybeShowLandscapeTip();
   updatePlayUI();
   requestAnimationFrame(tick);
   loadSong(0);
