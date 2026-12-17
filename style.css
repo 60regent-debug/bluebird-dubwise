@@ -212,7 +212,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 }
 .fx-pads {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: var(--size-2);
   height: 64px;
 }
@@ -431,7 +431,7 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .fx-pads {
     height: auto;
     flex: none;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(3, 1fr);
     grid-template-rows: repeat(2, 52px);
   }
   .pad-label { font-size: 0.9rem; }
@@ -447,3 +447,22 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .fx-pads { height: 54px; }
   .hint { display: none; }
 }
+
+/* Per-channel SOLO */
+.solo-btn {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-2);
+  background: rgba(20, 19, 17, 0.72);
+  color: var(--muted);
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  padding: 4px 8px;
+  touch-action: manipulation;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  pointer-events: auto;
+  z-index: 2;
+}
+.solo-btn.on { background: var(--gold); border-color: var(--gold); color: #141311; }
