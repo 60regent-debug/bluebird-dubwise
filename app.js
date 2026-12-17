@@ -435,6 +435,17 @@ function getNoiseBuffer() {
 }
 
 let sirenNodes = null;
+const SIREN_START_HZ = 600;
+// Slide the finger up/down while holding: one octave per ~110px, kept in a musical range.
+function sirenSlide(dy) {
+  if (!sirenNodes) return;
+  const f = Math.max(140, Math.min(2600, SIREN_START_HZ * Math.pow(2, dy / 110)));
+  const t = ctx.currentTime;
+  sirenNodes.osc.frequency.setTargetAtTime(f, t, 0.025);
+  sirenNodes.osc2.frequency.setTargetAtTime(f, t, 0.025);
+  sirenNodes.lp.frequency.setTargetAtTime(Math.min(9000, f * 4), t, 0.03);
+}
+
 function sirenStart() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
@@ -446,10 +457,8 @@ function sirenStart() {
   const osc2 = ctx.createOscillator();
   osc2.type = 'square';
   osc2.detune.value = 7;
-  osc.frequency.setValueAtTime(260, t);
-  osc.frequency.setTargetAtTime(1250, t, 0.28);
-  osc2.frequency.setValueAtTime(260, t);
-  osc2.frequency.setTargetAtTime(1250, t, 0.28);
+  osc.frequency.setValueAtTime(SIREN_START_HZ, t);
+  osc2.frequency.setValueAtTime(SIREN_START_HZ, t);
   const lfo = ctx.createOscillator();
   lfo.frequency.value = 5.5;
   const lfoGain = ctx.createGain();
@@ -459,8 +468,7 @@ function sirenStart() {
   lfoGain.connect(osc2.frequency);
   const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.setValueAtTime(900, t);
-  lp.frequency.setTargetAtTime(4200, t, 0.4);
+  lp.frequency.setValueAtTime(Math.min(8000, SIREN_START_HZ * 4), t);
   lp.Q.value = 3;
   const mix = ctx.createGain();
   mix.gain.value = 0.5;
@@ -871,7 +879,7 @@ function tapTempo() {
 function buildFxPads() {
   const wrap = $('fxPads');
   const defs = [
-    { label: 'SIREN', accent: ACCENTS[2], hold: true, start: sirenStart, stop: sirenStop },
+    { label: 'SIREN', accent: ACCENTS[2], hold: true, start: sirenStart, stop: sirenStop, slide: sirenSlide },
     { label: 'HORN', accent: ACCENTS[0], action: playHorn },
     { label: 'THROW', accent: ACCENTS[1], hold: true, start: throwStart, stop: throwStop },
     { label: 'LASER', accent: ACCENTS[2], action: playLaser },
@@ -884,8 +892,20 @@ function buildFxPads() {
     btn.style.setProperty('--accent', def.accent);
     btn.setAttribute('aria-label', '効果音 ' + def.label);
     if (def.hold) {
-      const start = (e) => { e.preventDefault(); btn.classList.add('held'); def.start(); };
-      const stop = () => { btn.classList.remove('held'); def.stop(); };
+      let y0 = 0;
+      let down = false;
+      const start = (e) => {
+        e.preventDefault();
+        down = true;
+        y0 = e.clientY;
+        try { btn.setPointerCapture(e.pointerId); } catch (_) { /* noop */ }
+        btn.classList.add('held');
+        def.start();
+      };
+      if (def.slide) {
+        btn.addEventListener('pointermove', (e) => { if (down) def.slide(y0 - e.clientY); });
+      }
+      const stop = () => { down = false; btn.classList.remove('held'); def.stop(); };
       btn.addEventListener('pointerdown', start);
       btn.addEventListener('pointerup', stop);
       btn.addEventListener('pointerleave', stop);
