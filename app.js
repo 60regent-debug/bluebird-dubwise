@@ -1064,7 +1064,18 @@ function init() {
   loadSong(0);
 
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => { /* shell cache is optional */ });
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // A new version took over: reload once, but never interrupt playback.
+      if (!hadController || reloaded) return;
+      if (playing) { window.addEventListener('pagehide', () => {}); return; }
+      reloaded = true;
+      location.reload();
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then((reg) => { try { reg.update(); } catch (_) { /* noop */ } })
+      .catch(() => { /* shell cache is optional */ });
   }
 }
 
