@@ -467,3 +467,5 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .header-btn[hidden] { display: none; }
 
 .fx-pad { touch-action: none; user-select: none; -webkit-user-select: none; }
+
+.hint .ver { margin-left: 8px; opacity: 0.55; font-size: 0.7rem; }
