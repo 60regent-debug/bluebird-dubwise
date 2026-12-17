@@ -274,7 +274,9 @@ let duration = 0;
 let loadGen = 0;
 let loadAbort = null;
 
+let autoPlayNext = false; // switching songs while playing keeps playing
 async function loadSong(index) {
+  if (playing) autoPlayNext = true;
   songIndex = (index + SONGS.length) % SONGS.length;
   const song = SONGS[songIndex];
   $('songSelect').value = String(songIndex);
@@ -314,9 +316,14 @@ async function loadSong(index) {
     setPlayEnabled(true);
     $('seekBar').disabled = false;
     updateTimeUI(0);
+    if (autoPlayNext) {
+      autoPlayNext = false;
+      startAt(0);
+    }
   } catch (err) {
     if (gen !== loadGen || (err && err.name === 'AbortError')) return;
     buffersByStem = null;
+    autoPlayNext = false;
     setLoadStatus('読み込み失敗（曲を選び直してください）', false);
     setPlayEnabled(false);
   }
