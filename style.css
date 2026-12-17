@@ -448,22 +448,19 @@ button:focus-visible, select:focus-visible, input:focus-visible {
   .hint { display: none; }
 }
 
-/* Per-channel SOLO */
+/* Per-channel SOLO: full-width bar above the effect buttons, away from the fader */
 .solo-btn {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 40px;
   border: 1px solid var(--line);
   border-radius: var(--radius-2);
-  background: rgba(20, 19, 17, 0.72);
+  background: rgba(20, 19, 17, 0.85);
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: 0.85rem;
   font-weight: 800;
-  letter-spacing: 0.05em;
-  padding: 4px 8px;
+  letter-spacing: 0.1em;
   touch-action: manipulation;
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  pointer-events: auto;
-  z-index: 2;
 }
 .solo-btn.on { background: var(--gold); border-color: var(--gold); color: #141311; }
 
