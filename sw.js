@@ -3,7 +3,7 @@
    Stems (stems/*.mp3, ~145MB total) are never cached — they are
    fetched from the network per song, as the playback engine expects. */
 
-const CACHE_NAME = 'bluebird-dubwise-shell-v7';
+const CACHE_NAME = 'bluebird-dubwise-shell-v8';
 const SHELL = [
   './',
   './index.html',
@@ -18,7 +18,7 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) => Promise.all(SHELL.map((u) => cache.add(new Request(u, { cache: 'reload' })))))
       .then(() => self.skipWaiting())
   );
 });
@@ -40,17 +40,14 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.includes('/stems/')) return;
   if (url.origin !== self.location.origin) return;
 
+  // Network first (always revalidate), cache only as an offline fallback.
   event.respondWith(
-    caches.match(event.request, { ignoreSearch: true }).then((cached) => {
-      const network = fetch(event.request).then((response) => {
-        if (response && response.ok) {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-        }
-        return response;
-      }).catch(() => cached);
-      // Shell: serve cache immediately, refresh in the background.
-      return cached || network;
-    })
+    fetch(event.request, { cache: 'no-cache' }).then((response) => {
+      if (response && response.ok) {
+        const copy = response.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+      }
+      return response;
+    }).catch(() => caches.match(event.request, { ignoreSearch: true }))
   );
 });
