@@ -465,3 +465,5 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .solo-btn.on { background: var(--gold); border-color: var(--gold); color: #141311; }
 
 .header-btn[hidden] { display: none; }
+
+.fx-pad { touch-action: none; user-select: none; -webkit-user-select: none; }
