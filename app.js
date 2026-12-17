@@ -50,6 +50,7 @@ const CHANNEL_LABELS = ['DRUMS', 'BASS', 'VOX', '三線', 'ギター', 'その�
 const channels = CHANNEL_LABELS.map((label) => ({
   label,
   on: true,
+  solo: false,
   level: 0.78,
   rev: { on: false, amount: 0.55 },
   dly: { on: false, amount: 0.55 },
@@ -247,7 +248,9 @@ function applyChannel(i) {
   if (!ctx) return;
   const ch = channels[i];
   const nodes = channelNodes[i];
-  ramp(nodes.input.gain, ch.on ? Math.pow(ch.level, 1.6) : 0);
+  const anySolo = channels.some((c) => c.solo);
+  const audible = ch.on && (!anySolo || ch.solo);
+  ramp(nodes.input.gain, audible ? Math.pow(ch.level, 1.6) : 0);
   ramp(nodes.revSend.gain, ch.rev.on ? ch.rev.amount * 0.9 : 0);
   ramp(nodes.dlySend.gain, ch.dly.on ? ch.dly.amount * 0.9 : 0);
   nodes.bpf.type = ch.bpf.on ? 'bandpass' : 'allpass';
@@ -338,11 +341,15 @@ let scrubbing = false;
 
 function currentPosition() {
   if (!playing) return pausedOffset;
-  return Math.min(duration, startOffset + (ctx.currentTime - startCtxTime));
+  return Math.max(0, Math.min(duration, startOffset + (ctx.currentTime - startCtxTime)));
 }
 
 function stopSources() {
   playToken += 1;
+  for (const r of rewindSources) {
+    try { r.stop(); } catch (_) { /* noop */ }
+  }
+  rewindSources = [];
   for (const src of sources) {
     try { src.onended = null; } catch (_) { /* noop */ }
     try { src.stop(); } catch (_) { /* already stopped */ }
@@ -351,14 +358,14 @@ function stopSources() {
   sources = [];
 }
 
-function startAt(offset) {
+function startAt(offset, delay = 0) {
   if (!buffersByStem) return;
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
   stopSources();
   const token = playToken;
   const song = SONGS[songIndex];
-  const when = ctx.currentTime + 0.06;
+  const when = ctx.currentTime + 0.06 + delay;
   sources = channels.map((_, i) => {
     const src = ctx.createBufferSource();
     src.buffer = buffersByStem[channelStem(song, i)];
@@ -434,51 +441,224 @@ function sirenStart() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
   if (sirenNodes) return;
+  const t = ctx.currentTime;
+  // Classic dub siren: pitch climbs while the button is held, then falls on release.
   const osc = ctx.createOscillator();
-  osc.type = 'sine';
-  osc.frequency.value = 950;
+  osc.type = 'sawtooth';
+  const osc2 = ctx.createOscillator();
+  osc2.type = 'square';
+  osc2.detune.value = 7;
+  osc.frequency.setValueAtTime(260, t);
+  osc.frequency.setTargetAtTime(1250, t, 0.28);
+  osc2.frequency.setValueAtTime(260, t);
+  osc2.frequency.setTargetAtTime(1250, t, 0.28);
   const lfo = ctx.createOscillator();
-  lfo.frequency.value = 0.4;
+  lfo.frequency.value = 5.5;
   const lfoGain = ctx.createGain();
-  lfoGain.gain.value = 380;
+  lfoGain.gain.value = 14;
   lfo.connect(lfoGain);
   lfoGain.connect(osc.frequency);
+  lfoGain.connect(osc2.frequency);
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.setValueAtTime(900, t);
+  lp.frequency.setTargetAtTime(4200, t, 0.4);
+  lp.Q.value = 3;
+  const mix = ctx.createGain();
+  mix.gain.value = 0.5;
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.gain.linearRampToValueAtTime(0.16, ctx.currentTime + 0.06);
-  osc.connect(gain);
+  gain.gain.setValueAtTime(0, t);
+  gain.gain.linearRampToValueAtTime(0.15, t + 0.03);
+  osc.connect(mix);
+  osc2.connect(mix);
+  mix.connect(lp);
+  lp.connect(gain);
   gain.connect(fxBus);
-  osc.start();
-  lfo.start();
-  sirenNodes = { osc, lfo, gain };
+  osc.start(t);
+  osc2.start(t);
+  lfo.start(t);
+  sirenNodes = { osc, osc2, lfo, gain, lp };
 }
 function sirenStop() {
   if (!sirenNodes) return;
-  const { osc, lfo, gain } = sirenNodes;
+  const { osc, osc2, lfo, gain, lp } = sirenNodes;
   sirenNodes = null;
   const t = ctx.currentTime;
+  for (const o of [osc, osc2]) {
+    const f = Math.max(o.frequency.value, 120);
+    o.frequency.cancelScheduledValues(t);
+    o.frequency.setValueAtTime(f, t);
+    o.frequency.exponentialRampToValueAtTime(110, t + 0.9);
+  }
+  lp.frequency.cancelScheduledValues(t);
+  lp.frequency.setValueAtTime(lp.frequency.value, t);
+  lp.frequency.exponentialRampToValueAtTime(400, t + 0.9);
   gain.gain.cancelScheduledValues(t);
   gain.gain.setValueAtTime(gain.gain.value, t);
-  gain.gain.linearRampToValueAtTime(0, t + 0.15);
-  osc.stop(t + 0.2);
-  lfo.stop(t + 0.2);
+  gain.gain.exponentialRampToValueAtTime(0.0008, t + 0.9);
+  osc.stop(t + 0.95);
+  osc2.stop(t + 0.95);
+  lfo.stop(t + 0.95);
 }
 
 function playLaser() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
   const t = ctx.currentTime;
-  const osc = ctx.createOscillator();
-  osc.type = 'square';
-  osc.frequency.setValueAtTime(1600, t);
-  osc.frequency.exponentialRampToValueAtTime(180, t + 0.32);
+  // FM zap: saw carrier falls fast while a modulator adds metallic bite.
+  const car = ctx.createOscillator();
+  car.type = 'sawtooth';
+  car.frequency.setValueAtTime(3200, t);
+  car.frequency.exponentialRampToValueAtTime(140, t + 0.30);
+  const mod = ctx.createOscillator();
+  mod.type = 'sine';
+  mod.frequency.setValueAtTime(900, t);
+  mod.frequency.exponentialRampToValueAtTime(60, t + 0.30);
+  const modGain = ctx.createGain();
+  modGain.gain.setValueAtTime(1500, t);
+  modGain.gain.exponentialRampToValueAtTime(40, t + 0.30);
+  mod.connect(modGain);
+  modGain.connect(car.frequency);
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 160;
   const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.14, t);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
-  osc.connect(gain);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(0.17, t + 0.004);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+  car.connect(hp);
+  hp.connect(gain);
   gain.connect(fxBus);
-  osc.start(t);
-  osc.stop(t + 0.4);
+  car.start(t);
+  mod.start(t);
+  car.stop(t + 0.45);
+  mod.stop(t + 0.45);
+}
+
+function playHorn() {
+  ensureCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  const t = ctx.currentTime;
+  // Air horn: stacked, slightly detuned triad pushed through soft clipping.
+  const notes = [392, 494, 587];
+  const sum = ctx.createGain();
+  sum.gain.value = 0.34;
+  for (const f of notes) {
+    for (const [type, det] of [['sawtooth', -6], ['sawtooth', 7], ['square', 0]]) {
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.detune.value = det;
+      o.frequency.setValueAtTime(f * 1.06, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.07);
+      const g = ctx.createGain();
+      g.gain.value = type === 'square' ? 0.5 : 1;
+      o.connect(g);
+      g.connect(sum);
+      o.start(t);
+      o.stop(t + 1.25);
+    }
+  }
+  const shaper = ctx.createWaveShaper();
+  const curve = new Float32Array(1024);
+  for (let i = 0; i < curve.length; i++) {
+    const x = (i / (curve.length - 1)) * 2 - 1;
+    curve[i] = Math.tanh(x * 3.2);
+  }
+  shaper.curve = curve;
+  const peak = ctx.createBiquadFilter();
+  peak.type = 'peaking';
+  peak.frequency.value = 1300;
+  peak.gain.value = 7;
+  peak.Q.value = 1.1;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 5200;
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.linearRampToValueAtTime(0.5, t + 0.012);
+  gain.gain.setValueAtTime(0.5, t + 0.75);
+  gain.gain.exponentialRampToValueAtTime(0.0008, t + 1.2);
+  sum.connect(shaper);
+  shaper.connect(peak);
+  peak.connect(lp);
+  lp.connect(gain);
+  gain.connect(fxBus);
+  // Breath of air at the attack.
+  const n = ctx.createBufferSource();
+  n.buffer = getNoiseBuffer();
+  const nbp = ctx.createBiquadFilter();
+  nbp.type = 'bandpass';
+  nbp.frequency.value = 2400;
+  nbp.Q.value = 0.8;
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.12, t);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+  n.connect(nbp);
+  nbp.connect(ng);
+  ng.connect(fxBus);
+  n.start(t);
+  n.stop(t + 0.15);
+}
+
+let rewindSources = [];
+function playRewind() {
+  ensureCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (!playing || !buffersByStem) { showToast('曲を再生中に押してください'); return; }
+  const pos = currentPosition();
+  const song = SONGS[songIndex];
+  const spinLen = Math.min(1.6, pos);
+  if (spinLen < 0.2) return;
+  const T = 0.95;
+  const t = ctx.currentTime + 0.02;
+  stopSources();
+  // The mix itself spins backwards (through the channel strips) and slows to a stop.
+  rewindSources = channels.map((_, i) => {
+    const src = ctx.createBufferSource();
+    const buf = buffersByStem[channelStem(song, i)];
+    const sr = buf.sampleRate;
+    const end = Math.floor(pos * sr);
+    const len = Math.floor(spinLen * sr);
+    const rev = ctx.createBuffer(buf.numberOfChannels, len, sr);
+    for (let c = 0; c < buf.numberOfChannels; c++) {
+      const from = buf.getChannelData(c);
+      const to = rev.getChannelData(c);
+      for (let k = 0; k < len; k++) to[k] = from[end - 1 - k];
+    }
+    src.buffer = rev;
+    src.playbackRate.setValueAtTime(3.2, t);
+    src.playbackRate.exponentialRampToValueAtTime(0.5, t + T);
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(1, t);
+    env.gain.setValueAtTime(1, t + T * 0.7);
+    env.gain.linearRampToValueAtTime(0, t + T);
+    src.connect(env);
+    env.connect(channelNodes[i].input);
+    src.start(t);
+    src.stop(t + T + 0.05);
+    return src;
+  });
+  // Whoosh of tape/vinyl spin.
+  const n = ctx.createBufferSource();
+  n.buffer = getNoiseBuffer();
+  n.loop = true;
+  const bp = ctx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.Q.value = 2.5;
+  bp.frequency.setValueAtTime(5000, t);
+  bp.frequency.exponentialRampToValueAtTime(300, t + T);
+  const ng = ctx.createGain();
+  ng.gain.setValueAtTime(0.0001, t);
+  ng.gain.linearRampToValueAtTime(0.16, t + 0.05);
+  ng.gain.exponentialRampToValueAtTime(0.001, t + T);
+  n.connect(bp);
+  bp.connect(ng);
+  ng.connect(fxBus);
+  n.start(t);
+  n.stop(t + T + 0.05);
+  rewindSources.push(n);
+  // Then the track drops back in from earlier (pull-up).
+  startAt(Math.max(0, pos - 3), T + 0.02);
 }
 
 function playScratch() {
@@ -565,7 +745,10 @@ function buildChannels() {
     const head = el('div', 'pad-head');
     const label = el('div', 'pad-label', ch.label);
     const value = el('div', 'pad-value');
-    head.append(label, value);
+    const soloBtn = el('button', 'solo-btn', 'SOLO');
+    soloBtn.type = 'button';
+    soloBtn.setAttribute('aria-label', ch.label + ' ソロ');
+    head.append(label, soloBtn, value);
     const state = el('div', 'pad-state');
     const fxRow = el('div', 'pad-fx');
     pad.append(fill, head, state, fxRow);
@@ -575,14 +758,24 @@ function buildChannels() {
       fill.style.height = Math.round(ch.level * 100) + '%';
       value.textContent = Math.round(ch.level * 100) + '%';
       pad.classList.toggle('off', !ch.on);
+      pad.classList.toggle('solo', ch.solo);
+      soloBtn.classList.toggle('on', ch.solo);
+      soloBtn.setAttribute('aria-pressed', String(ch.solo));
       pad.setAttribute('aria-pressed', String(ch.on));
     };
     bindSwipe(pad, {
-      ignoreSelector: '.fx-btn',
+      ignoreSelector: '.fx-btn, .solo-btn',
       getNorm: () => ch.level,
       setNorm: (n) => { ch.level = n; if (n > 0) ch.on = true; render(); applyChannel(i); },
       onTap: () => { ch.on = !ch.on; render(); applyChannel(i); },
     });
+
+    soloBtn.addEventListener('click', () => {
+      ch.solo = !ch.solo;
+      channels.forEach((_, j) => applyChannel(j));
+      document.querySelectorAll('#channels .pad').forEach((p) => p.dispatchEvent(new CustomEvent('rerender')));
+    });
+    pad.addEventListener('rerender', render);
 
     const fxDefs = [
       { key: 'rev', label: 'REV',
@@ -684,6 +877,29 @@ function buildMaster() {
   buildMaster.defs = defs;
 }
 
+function resetAll() {
+  channels.forEach((ch) => {
+    ch.on = true;
+    ch.solo = false;
+    ch.level = 0.78;
+    ch.rev = { on: false, amount: 0.55 };
+    ch.dly = { on: false, amount: 0.55 };
+    ch.bpf = { on: false, freq: 900 };
+  });
+  master.rev = { on: true, amount: 0.8 };
+  master.dly = { on: true, amount: 0.75 };
+  master.time = { ms: 375 };
+  master.mst = { on: true, level: 0.85 };
+  sirenStop();
+  $('channels').replaceChildren();
+  $('master').replaceChildren();
+  buildChannels();
+  buildMaster();
+  channels.forEach((_, i) => applyChannel(i));
+  applyMaster();
+  showToast('すべて初期設定に戻しました');
+}
+
 let tapTimes = [];
 function tapTempo() {
   const now = performance.now();
@@ -701,7 +917,9 @@ function buildFxPads() {
   const wrap = $('fxPads');
   const defs = [
     { label: 'SIREN', accent: ACCENTS[2], hold: true },
-    { label: 'LASER', accent: ACCENTS[1], action: playLaser },
+    { label: 'HORN', accent: ACCENTS[0], action: playHorn },
+    { label: 'REWIND', accent: ACCENTS[1], action: playRewind },
+    { label: 'LASER', accent: ACCENTS[2], action: playLaser },
     { label: 'SCRATCH', accent: ACCENTS[0], action: playScratch },
     { label: 'BOOM', accent: ACCENTS[2], action: playBoom },
   ];
@@ -842,6 +1060,7 @@ function init() {
     }
   });
 
+  $('resetBtn').addEventListener('click', resetAll);
   buildChannels();
   buildMaster();
   buildFxPads();
