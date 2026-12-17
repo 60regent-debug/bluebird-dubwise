@@ -568,65 +568,35 @@ function playHorn() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
   const t = ctx.currentTime;
-  // Air horn: stacked, slightly detuned triad pushed through soft clipping.
-  const notes = [392, 494, 587];
+  // Reggae brass stab: two warm saw voices (root + fifth), filter opens then closes.
   const sum = ctx.createGain();
-  sum.gain.value = 0.34;
-  for (const f of notes) {
-    for (const [type, det] of [['sawtooth', -6], ['sawtooth', 7], ['square', 0]]) {
+  sum.gain.value = 0.06;
+  for (const f of [196, 294]) {
+    for (const det of [-8, 8]) {
       const o = ctx.createOscillator();
-      o.type = type;
+      o.type = 'sawtooth';
       o.detune.value = det;
-      o.frequency.setValueAtTime(f * 1.06, t);
-      o.frequency.exponentialRampToValueAtTime(f, t + 0.07);
-      const g = ctx.createGain();
-      g.gain.value = type === 'square' ? 0.5 : 1;
-      o.connect(g);
-      g.connect(sum);
+      o.frequency.setValueAtTime(f * 0.97, t);
+      o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
+      o.connect(sum);
       o.start(t);
-      o.stop(t + 1.25);
+      o.stop(t + 0.7);
     }
   }
-  const shaper = ctx.createWaveShaper();
-  const curve = new Float32Array(1024);
-  for (let i = 0; i < curve.length; i++) {
-    const x = (i / (curve.length - 1)) * 2 - 1;
-    curve[i] = Math.tanh(x * 3.2);
-  }
-  shaper.curve = curve;
-  const peak = ctx.createBiquadFilter();
-  peak.type = 'peaking';
-  peak.frequency.value = 1300;
-  peak.gain.value = 7;
-  peak.Q.value = 1.1;
   const lp = ctx.createBiquadFilter();
   lp.type = 'lowpass';
-  lp.frequency.value = 5200;
+  lp.Q.value = 1.2;
+  lp.frequency.setValueAtTime(350, t);
+  lp.frequency.exponentialRampToValueAtTime(2200, t + 0.06);
+  lp.frequency.exponentialRampToValueAtTime(500, t + 0.5);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(0.17, t + 0.012);
-  gain.gain.setValueAtTime(0.17, t + 0.75);
-  gain.gain.exponentialRampToValueAtTime(0.0008, t + 1.2);
-  sum.connect(shaper);
-  shaper.connect(peak);
-  peak.connect(lp);
+  gain.gain.linearRampToValueAtTime(1, t + 0.035);
+  gain.gain.setValueAtTime(1, t + 0.16);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+  sum.connect(lp);
   lp.connect(gain);
   gain.connect(fxBus);
-  // Breath of air at the attack.
-  const n = ctx.createBufferSource();
-  n.buffer = getNoiseBuffer();
-  const nbp = ctx.createBiquadFilter();
-  nbp.type = 'bandpass';
-  nbp.frequency.value = 2400;
-  nbp.Q.value = 0.8;
-  const ng = ctx.createGain();
-  ng.gain.setValueAtTime(0.12, t);
-  ng.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
-  n.connect(nbp);
-  nbp.connect(ng);
-  ng.connect(fxBus);
-  n.start(t);
-  n.stop(t + 0.15);
 }
 
 function playScratch() {
