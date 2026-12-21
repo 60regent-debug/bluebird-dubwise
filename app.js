@@ -668,27 +668,57 @@ function airStop() {
   voices.forEach(({ o }) => o.stop(rel + 0.08));
 }
 
-// One single scratch stroke, completely dry (bypasses fxBus, so no reverb or echo).
+// SCRATCH: one push-and-pull on a record, completely dry (no reverb or echo).
+// A short "ah-sh" voice is written to a virtual record, then read back at the speed of a moving hand.
+let scratchBuffer = null;
+function makeScratchBuffer() {
+  const rate = ctx.sampleRate;
+  const record = new Float32Array(Math.floor(rate * 0.4));
+  const f0 = 150;
+  const formants = [[750, 110, 1], [1200, 140, 0.7], [2600, 220, 0.4]];
+  const harmonics = [];
+  for (let h = 1; h * f0 < 5000; h++) {
+    let amp = 0.04 / h;
+    for (const [f, w, l] of formants) amp += l * Math.exp(-Math.pow((h * f0 - f) / w, 2));
+    harmonics.push([h, amp]);
+  }
+  for (let i = 0; i < record.length; i++) {
+    const t = i / rate;
+    let v = 0;
+    for (const [h, amp] of harmonics) v += amp * Math.sin(2 * Math.PI * f0 * h * t);
+    const hiss = Math.max(0, Math.min(1, (t - 0.17) / 0.03)); // "sh" tail of the word
+    record[i] = v * 0.3 * (1 - hiss * 0.8) + (Math.random() * 2 - 1) * (0.02 + hiss * 0.5);
+  }
+  // Hand movement: [from, to (seconds on the record), duration]. Forward fast, then pull back.
+  const strokes = [[0.01, 0.31, 0.13], [0.31, 0.03, 0.17]];
+  const out = [];
+  let dust = 0;
+  for (const [from, to, dur] of strokes) {
+    const n = Math.floor(rate * dur);
+    for (let i = 0; i < n; i++) {
+      const u = i / n;
+      const pos = (from + (to - from) * (1 - Math.cos(Math.PI * u)) / 2) * rate;
+      const speed = Math.abs(to - from) / dur * (Math.PI / 2) * Math.sin(Math.PI * u);
+      const k = Math.floor(pos);
+      const x = record[k] + (record[k + 1] - record[k]) * (pos - k);
+      dust = dust * 0.7 + (Math.random() * 2 - 1) * 0.3; // needle friction
+      out.push(x * Math.min(1, speed * 1.6) + dust * Math.min(speed, 3) * 0.08);
+    }
+  }
+  let peak = 0;
+  for (const v of out) peak = Math.max(peak, Math.abs(v));
+  const buffer = ctx.createBuffer(1, out.length, rate);
+  buffer.getChannelData(0).set(out.map((v) => (v / peak) * 0.9));
+  return buffer;
+}
 function playScratch() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
-  const t = ctx.currentTime;
-  const len = 0.2;
+  if (!scratchBuffer) scratchBuffer = makeScratchBuffer();
   const src = ctx.createBufferSource();
-  src.buffer = getNoiseBuffer();
-  src.loop = true;
-  const bp = ctx.createBiquadFilter();
-  bp.type = 'bandpass';
-  bp.Q.value = 6;
-  bp.frequency.setValueAtTime(700, t);
-  bp.frequency.exponentialRampToValueAtTime(2800, t + len);
-  const gain = ctx.createGain();
-  gain.gain.setValueCurveAtTime(new Float32Array([0, 1.2, 1.5, 1.3, 0]), t, len);
-  src.connect(bp);
-  bp.connect(gain);
-  gain.connect(masterGain);
-  src.start(t);
-  src.stop(t + len + 0.02);
+  src.buffer = scratchBuffer;
+  src.connect(masterGain);
+  src.start();
 }
 
 function playBoom() {
