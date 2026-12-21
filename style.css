@@ -469,3 +469,23 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 .fx-pad { touch-action: none; user-select: none; -webkit-user-select: none; }
 
 .hint .ver { margin-left: 8px; opacity: 0.55; font-size: 0.7rem; }
+
+/* Portrait: the full band name needs its own row, buttons go underneath */
+@media (orientation: portrait) {
+  .app-header { flex-wrap: wrap; }
+  .title-block { flex: 1; min-width: 0; }
+  .title-block h1 { font-size: 1.05rem; }
+  .header-actions { width: 100%; }
+  .header-actions .header-btn { flex: 1; flex-direction: row; justify-content: center; }
+}
+/* Portrait: six pads do not fit in one row (BOOM was cut off) */
+@media (orientation: portrait) {
+  .fx-pads { height: auto; flex: none; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 48px); }
+}
+/* Portrait: keep SOLO fully visible with the extra rows */
+@media (orientation: portrait) {
+  .header-actions .header-btn { padding: 4px 6px; min-height: 34px; height: 34px; font-size: 0.7rem; white-space: nowrap; }
+  .fx-pads { grid-template-rows: repeat(2, 40px); }
+  .solo-btn { height: 30px; }
+  .hint { font-size: 0.68rem; line-height: 1.4; }
+}
