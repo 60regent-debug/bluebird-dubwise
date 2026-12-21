@@ -984,7 +984,7 @@ function maybeShowLandscapeTip() {
 
 async function shareApp() {
   const data = {
-    title: 'Bluebird Dubwise',
+    title: 'Bluebird Amami Dubwise',
     text: '奄美のシマウタバンド Bluebird Amami の全14曲をダブミックスできるWebアプリ',
     url: window.location.href,
   };
