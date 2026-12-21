@@ -412,8 +412,8 @@ function stopPlayback(resetPosition) {
 }
 
 function updatePlayUI() {
-  $('playIcon').hidden = playing;
-  $('pauseIcon').hidden = !playing;
+  $('playIcon').toggleAttribute('hidden', playing);
+  $('pauseIcon').toggleAttribute('hidden', !playing);
   $('playBtn').classList.toggle('playing', playing);
   $('playBtn').setAttribute('aria-label', playing ? '一時停止' : '再生');
 }
@@ -597,65 +597,72 @@ function applyThrow() {
   applyMaster();
 }
 
-// HORN sustains while held; a quick tap still gives the short stab.
-let hornNodes = null;
-function hornStart() {
+// VUVUZELA: stadium horn. One buzzy low B-flat that drones while held.
+let vuvuNodes = null;
+function vuvuStart() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
-  if (hornNodes) return;
+  if (vuvuNodes) return;
   const t = ctx.currentTime;
-  // Reggae brass: two warm saw voices (root + fifth), filter opens then settles.
-  const sum = ctx.createGain();
-  sum.gain.value = 0.06;
-  const voices = [];
-  for (const f of [196, 294]) {
-    for (const det of [-8, 8]) {
-      const o = ctx.createOscillator();
-      o.type = 'sawtooth';
-      o.detune.value = det;
-      o.frequency.setValueAtTime(f * 0.97, t);
-      o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
-      o.connect(sum);
-      o.start(t);
-      voices.push({ o, f });
-    }
-  }
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass';
-  lp.Q.value = 1.2;
-  lp.frequency.setValueAtTime(350, t);
-  lp.frequency.exponentialRampToValueAtTime(2200, t + 0.06);
-  lp.frequency.setTargetAtTime(1500, t + 0.06, 0.2);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(1, t + 0.035);
-  sum.connect(lp);
-  lp.connect(gain);
+  gain.gain.linearRampToValueAtTime(1, t + 0.06);
   gain.connect(fxBus);
-  hornNodes = { voices, lp, gain, t0: t, ratio: 1 };
+  // Long plastic tube: the harmonics stand out more than the fundamental.
+  const tube = ctx.createGain();
+  const formants = [];
+  for (const [freq, q, level] of [[466, 6, 0.22], [932, 8, 0.2], [1400, 8, 0.12], [2330, 9, 0.05]]) {
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = freq;
+    bp.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.value = level;
+    tube.connect(bp);
+    bp.connect(g);
+    g.connect(gain);
+    formants.push({ bp, freq });
+  }
+  // Uneven lips: a slow random-ish wobble on the pitch.
+  const wob = ctx.createOscillator();
+  wob.frequency.value = 6.3;
+  const wobGain = ctx.createGain();
+  wobGain.gain.value = 3;
+  wob.connect(wobGain);
+  const voices = [];
+  for (const f of [233, 235.5]) {
+    const o = ctx.createOscillator();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(f * 0.92, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.09);
+    wobGain.connect(o.frequency);
+    o.connect(tube);
+    voices.push({ o, f });
+  }
+  const sources = [wob, ...voices.map((v) => v.o)];
+  sources.forEach((n) => n.start(t));
+  vuvuNodes = { voices, formants, gain, sources, t0: t, ratio: 1 };
 }
-function hornSlide(dy) {
-  if (!hornNodes) return;
+function vuvuSlide(dy) {
+  if (!vuvuNodes) return;
   const k = slideRatio(dy);
-  if (Math.abs(k - hornNodes.ratio) < 0.005) return;
-  hornNodes.ratio = k;
+  if (Math.abs(k - vuvuNodes.ratio) < 0.005) return;
+  vuvuNodes.ratio = k;
   const t = ctx.currentTime;
-  for (const { o, f } of hornNodes.voices) {
+  for (const { o, f } of vuvuNodes.voices) {
     o.frequency.cancelScheduledValues(t);
     o.frequency.setTargetAtTime(f * k, t, 0.025);
   }
-  hornNodes.lp.frequency.cancelScheduledValues(t);
-  hornNodes.lp.frequency.setTargetAtTime(Math.min(9000, 1500 * k), t, 0.03);
+  for (const { bp, freq } of vuvuNodes.formants) bp.frequency.setTargetAtTime(freq * k, t, 0.025);
 }
-function hornStop() {
-  if (!hornNodes) return;
-  const { voices, lp, gain, t0, ratio } = hornNodes;
-  hornNodes = null;
-  const rel = Math.max(ctx.currentTime, t0 + 0.16);
+function vuvuStop() {
+  if (!vuvuNodes) return;
+  const { gain, sources, t0 } = vuvuNodes;
+  vuvuNodes = null;
+  const rel = Math.max(ctx.currentTime, t0 + 0.3);
   gain.gain.setValueAtTime(1, rel);
-  gain.gain.exponentialRampToValueAtTime(0.001, rel + 0.44);
-  lp.frequency.setTargetAtTime(500 * ratio, rel, 0.12);
-  voices.forEach(({ o }) => o.stop(rel + 0.5));
+  gain.gain.exponentialRampToValueAtTime(0.001, rel + 0.18);
+  sources.forEach((n) => n.stop(rel + 0.2));
 }
 
 function playScratch() {
@@ -819,24 +826,12 @@ function buildChannels() {
 function buildMaster() {
   const wrap = $('master');
   const defs = [
-    { label: 'REV', accent: ACCENTS[0],
-      getNorm: () => master.rev.amount,
-      setNorm: (n) => { master.rev.amount = n; master.rev.on = n > 0; },
-      onTap: () => { master.rev.on = !master.rev.on; },
-      isOn: () => master.rev.on,
-      valText: () => Math.round(master.rev.amount * 100) + '%' },
-    { label: 'DLY', accent: ACCENTS[1],
-      getNorm: () => master.dly.amount,
-      setNorm: (n) => { master.dly.amount = n; master.dly.on = n > 0; },
-      onTap: () => { master.dly.on = !master.dly.on; },
-      isOn: () => master.dly.on,
-      valText: () => Math.round(master.dly.amount * 100) + '%' },
     { label: 'TIME', accent: ACCENTS[2],
       getNorm: () => msToNorm(master.time.ms),
       setNorm: (n) => { master.time.ms = normToMs(n); },
       onTap: tapTempo,
       isOn: () => true,
-      valText: () => master.time.ms + 'ms · ' + Math.round(60000 / master.time.ms) + 'BPM' },
+      valText: () => Math.round(60000 / master.time.ms) + 'BPM' },
     { label: 'MST', accent: ACCENTS[1],
       getNorm: () => master.mst.level,
       setNorm: (n) => { master.mst.level = n; if (n > 0) master.mst.on = true; },
@@ -913,7 +908,7 @@ function tapTempo() {
 
 function stopHeldFx() {
   sirenStop();
-  hornStop();
+  vuvuStop();
   laserStop();
   throwStop();
 }
@@ -923,7 +918,7 @@ function buildFxPads() {
   const wrap = $('fxPads');
   const defs = [
     { label: 'SIREN', accent: ACCENTS[2], hold: true, start: sirenStart, stop: sirenStop, slide: sirenSlide },
-    { label: 'HORN', accent: ACCENTS[0], hold: true, start: hornStart, stop: hornStop, slide: hornSlide },
+    { label: 'VUVUZELA', accent: ACCENTS[0], hold: true, start: vuvuStart, stop: vuvuStop, slide: vuvuSlide },
     { label: 'THROW', accent: ACCENTS[1], hold: true, start: throwStart, stop: throwStop, slide: throwSlide },
     { label: 'LASER', accent: ACCENTS[2], hold: true, start: laserStart, stop: laserStop, slide: laserSlide },
     { label: 'SCRATCH', accent: ACCENTS[0], action: playScratch },
