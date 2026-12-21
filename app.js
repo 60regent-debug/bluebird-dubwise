@@ -520,24 +520,25 @@ function slideRatio(dy) {
   return Math.max(0.5, Math.min(4, Math.pow(2, dy / 110)));
 }
 
-// LASER repeats while the pad is held; sliding changes the pitch.
-let laserTimer = null;
-let laserRatio = 1;
-function laserZap() {
+// LASER: swoops down, then holds as one unbroken tone; falls away on release.
+let laserNodes = null;
+function laserStart() {
+  ensureCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (laserNodes) return;
   const t = ctx.currentTime;
-  const k = laserRatio;
-  // FM zap: saw carrier falls fast while a modulator adds metallic bite.
   const car = ctx.createOscillator();
   car.type = 'sawtooth';
-  car.frequency.setValueAtTime(3200 * k, t);
-  car.frequency.exponentialRampToValueAtTime(140 * k, t + 0.30);
+  car.frequency.setValueAtTime(3200, t);
+  car.frequency.exponentialRampToValueAtTime(880, t + 0.25);
+  // Modulator at twice the carrier: metallic, but steady (no audible beating).
   const mod = ctx.createOscillator();
   mod.type = 'sine';
-  mod.frequency.setValueAtTime(900 * k, t);
-  mod.frequency.exponentialRampToValueAtTime(60 * k, t + 0.30);
+  mod.frequency.setValueAtTime(6400, t);
+  mod.frequency.exponentialRampToValueAtTime(1760, t + 0.25);
   const modGain = ctx.createGain();
-  modGain.gain.setValueAtTime(1500 * k, t);
-  modGain.gain.exponentialRampToValueAtTime(40 * k, t + 0.30);
+  modGain.gain.setValueAtTime(1500, t);
+  modGain.gain.exponentialRampToValueAtTime(500, t + 0.25);
   mod.connect(modGain);
   modGain.connect(car.frequency);
   const hp = ctx.createBiquadFilter();
@@ -545,31 +546,37 @@ function laserZap() {
   hp.frequency.value = 160;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(0.17, t + 0.004);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.42);
+  gain.gain.linearRampToValueAtTime(0.1, t + 0.01);
   car.connect(hp);
   hp.connect(gain);
   gain.connect(fxBus);
   car.start(t);
   mod.start(t);
-  car.stop(t + 0.45);
-  mod.stop(t + 0.45);
-}
-
-function laserStart() {
-  ensureCtx();
-  if (ctx.state === 'suspended') ctx.resume();
-  if (laserTimer) return;
-  laserRatio = 1;
-  laserZap();
-  laserTimer = setInterval(laserZap, 240);
+  laserNodes = { car, mod, modGain, gain, t0: t, ratio: 1 };
 }
 function laserSlide(dy) {
-  laserRatio = slideRatio(dy);
+  if (!laserNodes) return;
+  const k = slideRatio(dy);
+  if (Math.abs(k - laserNodes.ratio) < 0.005) return;
+  laserNodes.ratio = k;
+  const t = ctx.currentTime;
+  for (const [param, base] of [[laserNodes.car.frequency, 880], [laserNodes.mod.frequency, 1760], [laserNodes.modGain.gain, 500]]) {
+    param.cancelScheduledValues(t);
+    param.setTargetAtTime(base * k, t, 0.025);
+  }
 }
 function laserStop() {
-  clearInterval(laserTimer);
-  laserTimer = null;
+  if (!laserNodes) return;
+  const { car, mod, modGain, gain, t0, ratio } = laserNodes;
+  laserNodes = null;
+  const rel = Math.max(ctx.currentTime, t0 + 0.25);
+  car.frequency.setTargetAtTime(140 * ratio, rel, 0.08);
+  mod.frequency.setTargetAtTime(280 * ratio, rel, 0.08);
+  modGain.gain.setTargetAtTime(60, rel, 0.08);
+  gain.gain.setValueAtTime(0.1, rel);
+  gain.gain.exponentialRampToValueAtTime(0.001, rel + 0.25);
+  car.stop(rel + 0.27);
+  mod.stop(rel + 0.27);
 }
 
 function throwStart() {
@@ -597,15 +604,13 @@ function applyThrow() {
   applyMaster();
 }
 
-// AIR HORN (reggae DJ style): one blast on tap; holding goes "paaan, pa-pa-pa, paaan".
-let airTimer = null;
-let airRatio = 1;
-let airStep = 0;
+// AIR HORN (reggae DJ style): sustains while held; a quick tap gives one blast.
+let airNodes = null;
 let airCurve = null;
-let airVoices = [];
-// [blast length, time until the next one] in seconds; after the first, the last four loop.
-const AIR_PATTERN = [[0.42, 0.52], [0.09, 0.14], [0.09, 0.14], [0.09, 0.14], [0.42, 0.52]];
-function airBlast(len) {
+function airStart() {
+  ensureCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (airNodes) return;
   const t = ctx.currentTime;
   if (!airCurve) {
     airCurve = new Float32Array(1024);
@@ -624,75 +629,66 @@ function airBlast(len) {
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.linearRampToValueAtTime(0.085, t + 0.012);
-  gain.gain.setValueAtTime(0.085, t + len);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + len + 0.04);
   drive.connect(shaper);
   shaper.connect(hp);
   hp.connect(lp);
   lp.connect(gain);
   gain.connect(fxBus);
-  // Three slightly clashing trumpets give the air-horn bite.
-  airVoices = [];
+  // Three trumpets give the air-horn bite.
+  const voices = [];
   for (const f of [466, 554, 698]) {
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f * airRatio * 0.94, t);
-    o.frequency.exponentialRampToValueAtTime(f * airRatio, t + 0.035);
+    o.frequency.setValueAtTime(f * 0.94, t);
+    o.frequency.exponentialRampToValueAtTime(f, t + 0.035);
     o.connect(drive);
     o.start(t);
-    o.stop(t + len + 0.06);
-    airVoices.push({ o, f });
+    voices.push({ o, f });
   }
-}
-function airNext() {
-  const [len, gap] = AIR_PATTERN[airStep];
-  airStep = airStep + 1 < AIR_PATTERN.length ? airStep + 1 : 1;
-  airBlast(len);
-  airTimer = setTimeout(airNext, gap * 1000);
-}
-function airStart() {
-  ensureCtx();
-  if (ctx.state === 'suspended') ctx.resume();
-  if (airTimer) return;
-  airRatio = 1;
-  airStep = 0;
-  airNext();
+  airNodes = { voices, gain, t0: t, ratio: 1 };
 }
 function airSlide(dy) {
+  if (!airNodes) return;
   const k = Math.max(0.6, Math.min(2.2, slideRatio(dy)));
-  if (!airTimer || Math.abs(k - airRatio) < 0.005) return;
-  airRatio = k;
+  if (Math.abs(k - airNodes.ratio) < 0.005) return;
+  airNodes.ratio = k;
   const t = ctx.currentTime;
-  for (const { o, f } of airVoices) {
+  for (const { o, f } of airNodes.voices) {
     o.frequency.cancelScheduledValues(t);
     o.frequency.setTargetAtTime(f * k, t, 0.025);
   }
 }
 function airStop() {
-  clearTimeout(airTimer);
-  airTimer = null;
+  if (!airNodes) return;
+  const { voices, gain, t0 } = airNodes;
+  airNodes = null;
+  const rel = Math.max(ctx.currentTime, t0 + 0.42);
+  gain.gain.setValueAtTime(0.085, rel);
+  gain.gain.exponentialRampToValueAtTime(0.001, rel + 0.06);
+  voices.forEach(({ o }) => o.stop(rel + 0.08));
 }
 
+// One single scratch stroke, completely dry (bypasses fxBus, so no reverb or echo).
 function playScratch() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
   const t = ctx.currentTime;
+  const len = 0.2;
   const src = ctx.createBufferSource();
   src.buffer = getNoiseBuffer();
   src.loop = true;
   const bp = ctx.createBiquadFilter();
   bp.type = 'bandpass';
   bp.Q.value = 6;
-  bp.frequency.setValueCurveAtTime(
-    new Float32Array([900, 2400, 700, 2600, 800, 2000, 900]), t, 0.7);
+  bp.frequency.setValueAtTime(700, t);
+  bp.frequency.exponentialRampToValueAtTime(2800, t + len);
   const gain = ctx.createGain();
-  gain.gain.setValueCurveAtTime(
-    new Float32Array([0, 0.5, 0.05, 0.55, 0.05, 0.5, 0.1, 0]), t, 0.7);
+  gain.gain.setValueCurveAtTime(new Float32Array([0, 1.2, 1.5, 1.3, 0]), t, len);
   src.connect(bp);
   bp.connect(gain);
-  gain.connect(fxBus);
+  gain.connect(masterGain);
   src.start(t);
-  src.stop(t + 0.75);
+  src.stop(t + len + 0.02);
 }
 
 function playBoom() {
