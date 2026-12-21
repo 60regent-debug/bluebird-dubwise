@@ -597,72 +597,80 @@ function applyThrow() {
   applyMaster();
 }
 
-// VUVUZELA: stadium horn. One buzzy low B-flat that drones while held.
-let vuvuNodes = null;
-function vuvuStart() {
-  ensureCtx();
-  if (ctx.state === 'suspended') ctx.resume();
-  if (vuvuNodes) return;
+// AIR HORN (reggae DJ style): one blast on tap; holding goes "paaan, pa-pa-pa, paaan".
+let airTimer = null;
+let airRatio = 1;
+let airStep = 0;
+let airCurve = null;
+let airVoices = [];
+// [blast length, time until the next one] in seconds; after the first, the last four loop.
+const AIR_PATTERN = [[0.42, 0.52], [0.09, 0.14], [0.09, 0.14], [0.09, 0.14], [0.42, 0.52]];
+function airBlast(len) {
   const t = ctx.currentTime;
+  if (!airCurve) {
+    airCurve = new Float32Array(1024);
+    for (let i = 0; i < airCurve.length; i++) airCurve[i] = Math.tanh(((i / 511.5) - 1) * 3);
+  }
+  const drive = ctx.createGain();
+  drive.gain.value = 0.55;
+  const shaper = ctx.createWaveShaper();
+  shaper.curve = airCurve;
+  const hp = ctx.createBiquadFilter();
+  hp.type = 'highpass';
+  hp.frequency.value = 350;
+  const lp = ctx.createBiquadFilter();
+  lp.type = 'lowpass';
+  lp.frequency.value = 4200;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, t);
-  gain.gain.linearRampToValueAtTime(1, t + 0.06);
+  gain.gain.linearRampToValueAtTime(0.085, t + 0.012);
+  gain.gain.setValueAtTime(0.085, t + len);
+  gain.gain.exponentialRampToValueAtTime(0.001, t + len + 0.04);
+  drive.connect(shaper);
+  shaper.connect(hp);
+  hp.connect(lp);
+  lp.connect(gain);
   gain.connect(fxBus);
-  // Long plastic tube: the harmonics stand out more than the fundamental.
-  const tube = ctx.createGain();
-  const formants = [];
-  for (const [freq, q, level] of [[466, 6, 0.22], [932, 8, 0.2], [1400, 8, 0.12], [2330, 9, 0.05]]) {
-    const bp = ctx.createBiquadFilter();
-    bp.type = 'bandpass';
-    bp.frequency.value = freq;
-    bp.Q.value = q;
-    const g = ctx.createGain();
-    g.gain.value = level;
-    tube.connect(bp);
-    bp.connect(g);
-    g.connect(gain);
-    formants.push({ bp, freq });
-  }
-  // Uneven lips: a slow random-ish wobble on the pitch.
-  const wob = ctx.createOscillator();
-  wob.frequency.value = 6.3;
-  const wobGain = ctx.createGain();
-  wobGain.gain.value = 3;
-  wob.connect(wobGain);
-  const voices = [];
-  for (const f of [233, 235.5]) {
+  // Three slightly clashing trumpets give the air-horn bite.
+  airVoices = [];
+  for (const f of [466, 554, 698]) {
     const o = ctx.createOscillator();
     o.type = 'sawtooth';
-    o.frequency.setValueAtTime(f * 0.92, t);
-    o.frequency.exponentialRampToValueAtTime(f, t + 0.09);
-    wobGain.connect(o.frequency);
-    o.connect(tube);
-    voices.push({ o, f });
+    o.frequency.setValueAtTime(f * airRatio * 0.94, t);
+    o.frequency.exponentialRampToValueAtTime(f * airRatio, t + 0.035);
+    o.connect(drive);
+    o.start(t);
+    o.stop(t + len + 0.06);
+    airVoices.push({ o, f });
   }
-  const sources = [wob, ...voices.map((v) => v.o)];
-  sources.forEach((n) => n.start(t));
-  vuvuNodes = { voices, formants, gain, sources, t0: t, ratio: 1 };
 }
-function vuvuSlide(dy) {
-  if (!vuvuNodes) return;
-  const k = slideRatio(dy);
-  if (Math.abs(k - vuvuNodes.ratio) < 0.005) return;
-  vuvuNodes.ratio = k;
+function airNext() {
+  const [len, gap] = AIR_PATTERN[airStep];
+  airStep = airStep + 1 < AIR_PATTERN.length ? airStep + 1 : 1;
+  airBlast(len);
+  airTimer = setTimeout(airNext, gap * 1000);
+}
+function airStart() {
+  ensureCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (airTimer) return;
+  airRatio = 1;
+  airStep = 0;
+  airNext();
+}
+function airSlide(dy) {
+  const k = Math.max(0.6, Math.min(2.2, slideRatio(dy)));
+  if (!airTimer || Math.abs(k - airRatio) < 0.005) return;
+  airRatio = k;
   const t = ctx.currentTime;
-  for (const { o, f } of vuvuNodes.voices) {
+  for (const { o, f } of airVoices) {
     o.frequency.cancelScheduledValues(t);
     o.frequency.setTargetAtTime(f * k, t, 0.025);
   }
-  for (const { bp, freq } of vuvuNodes.formants) bp.frequency.setTargetAtTime(freq * k, t, 0.025);
 }
-function vuvuStop() {
-  if (!vuvuNodes) return;
-  const { gain, sources, t0 } = vuvuNodes;
-  vuvuNodes = null;
-  const rel = Math.max(ctx.currentTime, t0 + 0.3);
-  gain.gain.setValueAtTime(1, rel);
-  gain.gain.exponentialRampToValueAtTime(0.001, rel + 0.18);
-  sources.forEach((n) => n.stop(rel + 0.2));
+function airStop() {
+  clearTimeout(airTimer);
+  airTimer = null;
 }
 
 function playScratch() {
@@ -908,7 +916,7 @@ function tapTempo() {
 
 function stopHeldFx() {
   sirenStop();
-  vuvuStop();
+  airStop();
   laserStop();
   throwStop();
 }
@@ -918,7 +926,7 @@ function buildFxPads() {
   const wrap = $('fxPads');
   const defs = [
     { label: 'SIREN', accent: ACCENTS[2], hold: true, start: sirenStart, stop: sirenStop, slide: sirenSlide },
-    { label: 'VUVUZELA', accent: ACCENTS[0], hold: true, start: vuvuStart, stop: vuvuStop, slide: vuvuSlide },
+    { label: 'AIR HORN', accent: ACCENTS[0], hold: true, start: airStart, stop: airStop, slide: airSlide },
     { label: 'THROW', accent: ACCENTS[1], hold: true, start: throwStart, stop: throwStop, slide: throwSlide },
     { label: 'LASER', accent: ACCENTS[2], hold: true, start: laserStart, stop: laserStop, slide: laserSlide },
     { label: 'SCRATCH', accent: ACCENTS[0], action: playScratch },
