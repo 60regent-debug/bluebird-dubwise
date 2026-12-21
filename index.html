@@ -27,7 +27,7 @@
   <div class="header-actions">
     <button id="resetBtn" class="header-btn" type="button" aria-label="すべての設定を初期状態に戻す">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-      <span>全リセット</span>
+      <span>リセット</span>
     </button>
     <button id="shareBtn" class="header-btn" type="button" aria-label="このアプリをシェア">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
@@ -35,11 +35,12 @@
     </button>
     <button id="installBtn" class="header-btn" type="button" aria-label="ホーム画面に追加する方法">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M4 21h16"/></svg>
-      <span>ホーム画面に追加</span>
+      <span>追加</span>
     </button>
   </div>
 </header>
 
+<div class="deck">
 <section class="song-bar" aria-label="曲選択">
   <button id="prevSong" class="nav-btn" type="button" aria-label="前の曲">
     <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg>
@@ -68,6 +69,8 @@
   </div>
 </section>
 
+</div>
+
 <main class="mixer">
   <section id="channels" class="channels" aria-label="チャンネル"></section>
   <aside class="side">
@@ -76,7 +79,7 @@
   </aside>
 </main>
 
-<p class="hint">パッドをタップでON/OFF、上下スワイプで量を調整。TIMEはタップでタップテンポ。SIREN・HORN・LASERは押したまま上下にスライドで音程、THROWは上にスライドでエコー増し。<span class="ver">v12</span></p>
+<p class="hint">パッド：タップでON/OFF・上下で量　効果音：長押し＋上下で変化<span class="ver">v13</span></p>
 
 <div id="installPanel" class="panel-backdrop" hidden>
   <div class="panel" role="dialog" aria-modal="true" aria-labelledby="installTitle">
