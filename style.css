@@ -391,63 +391,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 }
 .toast[hidden] { display: none; }
 
-/* Landscape: channels in one tall row, master + FX in a right column.
-   The master section keeps a fixed-width column so it never gets crushed. */
-@media (orientation: landscape) {
-  .app-header { padding: 4px 0; }
-  .logo { width: 38px; height: 38px; }
-  .title-block h1 { font-size: 1.05rem; }
-  .subtitle { display: none; }
-  .header-btn { flex-direction: row; padding: 6px 10px; font-size: 0.75rem; }
-  .header-btn svg { width: 16px; height: 16px; }
-  .song-bar { padding-bottom: 4px; }
-  #songSelect { font-size: 1rem; padding: 5px var(--size-3); }
-  .nav-btn { width: 42px; }
-  .transport { padding-bottom: 4px; }
-  .play-btn { width: 46px; height: 46px; }
-  .play-btn svg { width: 24px; height: 24px; }
-  .stop-btn { width: 38px; height: 38px; }
-  #seekBar { height: 20px; }
-  .hint { display: none; }
-
-  .mixer {
-    flex-direction: row;
-    align-items: stretch;
-  }
-  .channels {
-    grid-template-columns: repeat(6, 1fr);
-    grid-template-rows: 1fr;
-  }
-  .side {
-    width: 216px;
-    flex: none;
-  }
-  .master {
-    flex: 1;
-    height: auto;
-    grid-template-columns: repeat(2, 1fr);
-    grid-template-rows: repeat(2, 1fr);
-  }
-  .fx-pads {
-    height: auto;
-    flex: none;
-    grid-template-columns: repeat(3, 1fr);
-    grid-template-rows: repeat(2, 52px);
-  }
-  .pad-label { font-size: 0.9rem; }
-  .pad-fx { grid-template-columns: 1fr; }
-  .fx-btn { height: 34px; flex-direction: row; gap: 6px; }
-}
-
-/* Short portrait screens: keep everything reachable without scrolling. */
-@media (orientation: portrait) and (max-height: 700px) {
-  .logo { width: 42px; height: 42px; }
-  .subtitle { display: none; }
-  .master { height: 80px; }
-  .fx-pads { height: 54px; }
-  .hint { display: none; }
-}
-
 /* Per-channel SOLO: full-width bar above the effect buttons, away from the fader */
 .solo-btn {
   grid-column: 1 / -1;
@@ -470,22 +413,78 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 
 .hint .ver { margin-left: 8px; opacity: 0.55; font-size: 0.7rem; }
 
-/* Portrait: the full band name needs its own row, buttons go underneath */
-@media (orientation: portrait) {
-  .app-header { flex-wrap: wrap; }
-  .title-block { flex: 1; min-width: 0; }
-  .title-block h1 { font-size: 1.05rem; }
-  .header-actions { width: 100%; }
-  .header-actions .header-btn { flex: 1; flex-direction: row; justify-content: center; }
-}
-/* Portrait: six pads do not fit in one row (BOOM was cut off) */
-@media (orientation: portrait) {
-  .fx-pads { height: auto; flex: none; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 48px); }
-}
-/* Portrait: keep SOLO fully visible with the extra rows */
-@media (orientation: portrait) {
-  .header-actions .header-btn { padding: 4px 6px; min-height: 34px; height: 34px; font-size: 0.7rem; white-space: nowrap; }
-  .fx-pads { grid-template-rows: repeat(2, 40px); }
+/* ---------- Layout (v13): play controls on top, mixer in the middle,
+   big effect pads where the thumbs are. ---------- */
+.app-header { gap: var(--size-2); padding: 6px 0; }
+.logo { width: 38px; height: 38px; }
+.title-block h1 { font-size: 1rem; }
+.title-block h1 span { display: block; }
+.subtitle { display: none; }
+.header-actions { gap: var(--size-1); }
+.header-btn { width: 42px; height: 40px; justify-content: center; padding: 2px; font-size: 0.55rem; white-space: nowrap; }
+.header-btn svg { width: 17px; height: 17px; }
+.deck { flex: none; }
+.side { gap: var(--size-2); }
+.master { grid-template-columns: repeat(2, 1fr); height: 50px; }
+.master .pad-head { display: flex; align-items: baseline; gap: 8px; padding: 10px 10px 0; white-space: nowrap; }
+.fx-pads { grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 60px); height: auto; }
+.fx-pad { font-size: 0.85rem; letter-spacing: 0.06em; }
+.fx-btn { height: 44px; }
+.solo-btn { height: 34px; }
+.hint { font-size: 0.65rem; padding-top: 6px; line-height: 1.4; }
+
+@media (orientation: portrait) and (max-height: 720px) {
+  .fx-pads { grid-template-rows: repeat(2, 50px); }
+  .master { height: 44px; }
+  .master .pad-head { padding-top: 7px; }
+  .fx-btn { height: 36px; }
   .solo-btn { height: 30px; }
-  .hint { font-size: 0.68rem; line-height: 1.4; }
+  .play-btn { width: 50px; height: 50px; }
+  .song-bar, .transport { padding-bottom: 4px; }
+  .pad-head { padding-top: 4px; }
+  .pad-value { line-height: 1.1; }
+  .pad-fx { padding: 4px; }
+  .hint { display: none; }
 }
+
+@media (orientation: landscape) {
+  .app-header { padding: 4px 0; }
+  .logo { width: 34px; height: 34px; }
+  .title-block h1 span { display: inline; }
+  .header-btn { height: 34px; width: 46px; }
+  /* song picker and transport share one row, to give the mixer more height */
+  .deck { display: flex; gap: var(--size-3); align-items: center; }
+  .deck > section { flex: 1; min-width: 0; padding-bottom: 4px; }
+  #songSelect { font-size: 1rem; padding: 6px var(--size-2); }
+  .nav-btn { width: 42px; }
+  .play-btn { width: 46px; height: 46px; }
+  .play-btn svg { width: 24px; height: 24px; }
+  .stop-btn { width: 40px; height: 40px; }
+  #seekBar { height: 22px; }
+  .hint { display: none; }
+
+  .mixer { flex-direction: row; align-items: stretch; }
+  .channels { grid-template-columns: repeat(6, 1fr); grid-template-rows: 1fr; gap: 6px; }
+  .side { width: 34%; max-width: 310px; flex: none; }
+  .master { flex: none; }
+  .fx-pads { flex: 1; min-height: 0; grid-template-rows: repeat(2, 1fr); }
+  .fx-pad { font-size: 0.75rem; }
+  .pad-head { padding: 6px 8px 0; }
+  .pad-label { font-size: 0.85rem; }
+  .master .pad-head { flex-direction: column; gap: 0; padding-top: 5px; }
+  .master .pad-label { font-size: 0.8rem; }
+  .master .pad-value { font-size: 0.65rem; }
+  .pad-state { width: 8px; height: 8px; }
+  .pad-fx { grid-template-columns: 1fr; padding: 4px; gap: 4px; }
+  .fx-btn { height: 34px; flex-direction: row; gap: 4px; }
+  .solo-btn { height: 34px; }
+}
+
+@media (orientation: landscape) and (max-height: 370px) {
+  .fx-btn, .solo-btn { height: 28px; }
+  .pad-fx { gap: 3px; }
+}
+
+/* The hidden attribute does not hide SVG by itself (play and pause were drawn on top of each other). */
+svg[hidden] { display: none; }
+.fx-btn .fx-val { font-size: 0.56rem; letter-spacing: 0; }
