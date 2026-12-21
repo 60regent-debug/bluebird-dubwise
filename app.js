@@ -141,6 +141,7 @@ let ctx = null;
 let masterGain, revConvolver, revReturn, delayNode, dlyReturn;
 let fxBus, boomConvolver, delayFb;
 let throwOn = false;
+let throwAmt = 0; // 0..1, set by sliding up on the THROW pad
 let channelNodes = [];
 
 function makeImpulse(seconds, decayPow) {
@@ -254,7 +255,7 @@ function applyChannel(i) {
   const audible = ch.on && (!anySolo || ch.solo);
   ramp(nodes.input.gain, audible ? Math.pow(ch.level, 1.6) : 0);
   ramp(nodes.revSend.gain, ch.rev.on ? ch.rev.amount * 0.9 : 0);
-  ramp(nodes.dlySend.gain, throwOn ? Math.max(0.85, ch.dly.on ? ch.dly.amount * 0.9 : 0) : (ch.dly.on ? ch.dly.amount * 0.9 : 0));
+  ramp(nodes.dlySend.gain, throwOn ? Math.max(0.85 + throwAmt * 0.45, ch.dly.on ? ch.dly.amount * 0.9 : 0) : (ch.dly.on ? ch.dly.amount * 0.9 : 0));
   nodes.bpf.type = ch.bpf.on ? 'bandpass' : 'allpass';
   ramp(nodes.bpf.frequency, ch.bpf.freq);
 }
@@ -263,7 +264,7 @@ function applyMaster() {
   if (!ctx) return;
   ramp(masterGain.gain, master.mst.on ? Math.pow(master.mst.level, 1.6) : 0);
   ramp(revReturn.gain, master.rev.on ? master.rev.amount * 1.2 : 0);
-  ramp(dlyReturn.gain, throwOn ? Math.max(0.9, master.dly.on ? master.dly.amount : 0) : (master.dly.on ? master.dly.amount * 1.0 : 0));
+  ramp(dlyReturn.gain, throwOn ? Math.max(0.9 + throwAmt * 0.6, master.dly.on ? master.dly.amount : 0) : (master.dly.on ? master.dly.amount * 1.0 : 0));
   ramp(delayNode.delayTime, master.time.ms / 1000);
 }
 
@@ -514,22 +515,29 @@ function sirenStop() {
   lfo.stop(t + 0.95);
 }
 
-function playLaser() {
-  ensureCtx();
-  if (ctx.state === 'suspended') ctx.resume();
+// Same slide feel as the siren: one octave per ~110px.
+function slideRatio(dy) {
+  return Math.max(0.5, Math.min(4, Math.pow(2, dy / 110)));
+}
+
+// LASER repeats while the pad is held; sliding changes the pitch.
+let laserTimer = null;
+let laserRatio = 1;
+function laserZap() {
   const t = ctx.currentTime;
+  const k = laserRatio;
   // FM zap: saw carrier falls fast while a modulator adds metallic bite.
   const car = ctx.createOscillator();
   car.type = 'sawtooth';
-  car.frequency.setValueAtTime(3200, t);
-  car.frequency.exponentialRampToValueAtTime(140, t + 0.30);
+  car.frequency.setValueAtTime(3200 * k, t);
+  car.frequency.exponentialRampToValueAtTime(140 * k, t + 0.30);
   const mod = ctx.createOscillator();
   mod.type = 'sine';
-  mod.frequency.setValueAtTime(900, t);
-  mod.frequency.exponentialRampToValueAtTime(60, t + 0.30);
+  mod.frequency.setValueAtTime(900 * k, t);
+  mod.frequency.exponentialRampToValueAtTime(60 * k, t + 0.30);
   const modGain = ctx.createGain();
-  modGain.gain.setValueAtTime(1500, t);
-  modGain.gain.exponentialRampToValueAtTime(40, t + 0.30);
+  modGain.gain.setValueAtTime(1500 * k, t);
+  modGain.gain.exponentialRampToValueAtTime(40 * k, t + 0.30);
   mod.connect(modGain);
   modGain.connect(car.frequency);
   const hp = ctx.createBiquadFilter();
@@ -548,29 +556,58 @@ function playLaser() {
   mod.stop(t + 0.45);
 }
 
+function laserStart() {
+  ensureCtx();
+  if (ctx.state === 'suspended') ctx.resume();
+  if (laserTimer) return;
+  laserRatio = 1;
+  laserZap();
+  laserTimer = setInterval(laserZap, 240);
+}
+function laserSlide(dy) {
+  laserRatio = slideRatio(dy);
+}
+function laserStop() {
+  clearInterval(laserTimer);
+  laserTimer = null;
+}
+
 function throwStart() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
   throwOn = true;
-  ramp(delayFb.gain, 0.8);
-  channels.forEach((_, i) => applyChannel(i));
-  applyMaster();
+  throwAmt = 0;
+  applyThrow();
+}
+// Feedback is capped at 0.88: the loop filter has a ~1.12 peak, so higher would run away.
+function throwSlide(dy) {
+  if (!throwOn) return;
+  throwAmt = Math.max(0, Math.min(1, dy / 110));
+  applyThrow();
 }
 function throwStop() {
   if (!throwOn) return;
   throwOn = false;
-  ramp(delayFb.gain, 0.45);
+  throwAmt = 0;
+  applyThrow();
+}
+function applyThrow() {
+  ramp(delayFb.gain, throwOn ? 0.8 + throwAmt * 0.08 : 0.45);
   channels.forEach((_, i) => applyChannel(i));
   applyMaster();
 }
 
-function playHorn() {
+// HORN sustains while held; a quick tap still gives the short stab.
+let hornNodes = null;
+function hornStart() {
   ensureCtx();
   if (ctx.state === 'suspended') ctx.resume();
+  if (hornNodes) return;
   const t = ctx.currentTime;
-  // Reggae brass stab: two warm saw voices (root + fifth), filter opens then closes.
+  // Reggae brass: two warm saw voices (root + fifth), filter opens then settles.
   const sum = ctx.createGain();
   sum.gain.value = 0.06;
+  const voices = [];
   for (const f of [196, 294]) {
     for (const det of [-8, 8]) {
       const o = ctx.createOscillator();
@@ -580,7 +617,7 @@ function playHorn() {
       o.frequency.exponentialRampToValueAtTime(f, t + 0.05);
       o.connect(sum);
       o.start(t);
-      o.stop(t + 0.7);
+      voices.push({ o, f });
     }
   }
   const lp = ctx.createBiquadFilter();
@@ -588,15 +625,37 @@ function playHorn() {
   lp.Q.value = 1.2;
   lp.frequency.setValueAtTime(350, t);
   lp.frequency.exponentialRampToValueAtTime(2200, t + 0.06);
-  lp.frequency.exponentialRampToValueAtTime(500, t + 0.5);
+  lp.frequency.setTargetAtTime(1500, t + 0.06, 0.2);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0.0001, t);
   gain.gain.linearRampToValueAtTime(1, t + 0.035);
-  gain.gain.setValueAtTime(1, t + 0.16);
-  gain.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
   sum.connect(lp);
   lp.connect(gain);
   gain.connect(fxBus);
+  hornNodes = { voices, lp, gain, t0: t, ratio: 1 };
+}
+function hornSlide(dy) {
+  if (!hornNodes) return;
+  const k = slideRatio(dy);
+  if (Math.abs(k - hornNodes.ratio) < 0.005) return;
+  hornNodes.ratio = k;
+  const t = ctx.currentTime;
+  for (const { o, f } of hornNodes.voices) {
+    o.frequency.cancelScheduledValues(t);
+    o.frequency.setTargetAtTime(f * k, t, 0.025);
+  }
+  hornNodes.lp.frequency.cancelScheduledValues(t);
+  hornNodes.lp.frequency.setTargetAtTime(Math.min(9000, 1500 * k), t, 0.03);
+}
+function hornStop() {
+  if (!hornNodes) return;
+  const { voices, lp, gain, t0, ratio } = hornNodes;
+  hornNodes = null;
+  const rel = Math.max(ctx.currentTime, t0 + 0.16);
+  gain.gain.setValueAtTime(1, rel);
+  gain.gain.exponentialRampToValueAtTime(0.001, rel + 0.44);
+  lp.frequency.setTargetAtTime(500 * ratio, rel, 0.12);
+  voices.forEach(({ o }) => o.stop(rel + 0.5));
 }
 
 function playScratch() {
@@ -829,8 +888,7 @@ function resetAll() {
   master.dly = { on: true, amount: 0.75 };
   master.time = { ms: 375 };
   master.mst = { on: true, level: 0.85 };
-  sirenStop();
-  throwStop();
+  stopHeldFx();
   $('channels').replaceChildren();
   $('master').replaceChildren();
   buildChannels();
@@ -853,13 +911,21 @@ function tapTempo() {
   }
 }
 
+function stopHeldFx() {
+  sirenStop();
+  hornStop();
+  laserStop();
+  throwStop();
+}
+
 function buildFxPads() {
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopHeldFx(); });
   const wrap = $('fxPads');
   const defs = [
     { label: 'SIREN', accent: ACCENTS[2], hold: true, start: sirenStart, stop: sirenStop, slide: sirenSlide },
-    { label: 'HORN', accent: ACCENTS[0], action: playHorn },
-    { label: 'THROW', accent: ACCENTS[1], hold: true, start: throwStart, stop: throwStop },
-    { label: 'LASER', accent: ACCENTS[2], action: playLaser },
+    { label: 'HORN', accent: ACCENTS[0], hold: true, start: hornStart, stop: hornStop, slide: hornSlide },
+    { label: 'THROW', accent: ACCENTS[1], hold: true, start: throwStart, stop: throwStop, slide: throwSlide },
+    { label: 'LASER', accent: ACCENTS[2], hold: true, start: laserStart, stop: laserStop, slide: laserSlide },
     { label: 'SCRATCH', accent: ACCENTS[0], action: playScratch },
     { label: 'BOOM', accent: ACCENTS[2], action: playBoom },
   ];
