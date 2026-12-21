@@ -488,3 +488,6 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 /* The hidden attribute does not hide SVG by itself (play and pause were drawn on top of each other). */
 svg[hidden] { display: none; }
 .fx-btn .fx-val { font-size: 0.56rem; letter-spacing: 0; }
+
+/* Toasts must never cover or block the effect pads at the bottom. */
+.toast { top: calc(12px + env(safe-area-inset-top)); bottom: auto; pointer-events: none; }
