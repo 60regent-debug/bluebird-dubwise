@@ -3,7 +3,7 @@
    Stems (stems/*.mp3, ~145MB total) are never cached — they are
    fetched from the network per song, as the playback engine expects. */
 
-const CACHE_NAME = 'bluebird-dubwise-shell-v17';
+const CACHE_NAME = 'bluebird-dubwise-shell-v18';
 const SHELL = [
   './',
   './index.html',
@@ -13,6 +13,8 @@ const SHELL = [
   './assets/bluebird_logo.webp',
   './assets/icon-192.png',
   './assets/icon-512.png',
+  './assets/scratch_short.mp3',
+  './assets/scratch_long.mp3',
 ];
 
 self.addEventListener('install', (event) => {
