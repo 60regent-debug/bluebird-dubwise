@@ -3,7 +3,7 @@
    Stems (stems/*.mp3, ~145MB total) are never cached — they are
    fetched from the network per song, as the playback engine expects. */
 
-const CACHE_NAME = 'bluebird-dubwise-shell-v18';
+const CACHE_NAME = 'bluebird-dubwise-shell-v19';
 const SHELL = [
   './',
   './index.html',
@@ -40,6 +40,8 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   // Audio stems: network only, never cached.
   if (url.pathname.includes('/stems/')) return;
+  // Version check must always reach the server.
+  if (url.pathname.endsWith('/version.json')) return;
   if (url.origin !== self.location.origin) return;
 
   // Network first (always revalidate), cache only as an offline fallback.
