@@ -1128,7 +1128,7 @@ function init() {
 /* ---------- Forced update ---------- */
 /* version.json on the server is compared with APP_VERSION on launch and
    whenever the app comes back to the foreground. Bump both together. */
-const APP_VERSION = 19;
+const APP_VERSION = 20;
 
 async function checkVersion() {
   try {
