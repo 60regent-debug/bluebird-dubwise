@@ -1116,20 +1116,50 @@ function init() {
   requestAnimationFrame(tick);
   loadSong(0);
 
+  initUpdateCheck();
+
   if ('serviceWorker' in navigator) {
-    const hadController = !!navigator.serviceWorker.controller;
-    let reloaded = false;
-    navigator.serviceWorker.addEventListener('controllerchange', () => {
-      // A new version took over: reload once, but never interrupt playback.
-      if (!hadController || reloaded) return;
-      if (playing) { window.addEventListener('pagehide', () => {}); return; }
-      reloaded = true;
-      location.reload();
-    });
     navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
       .then((reg) => { try { reg.update(); } catch (_) { /* noop */ } })
       .catch(() => { /* shell cache is optional */ });
   }
+}
+
+/* ---------- Forced update ---------- */
+/* version.json on the server is compared with APP_VERSION on launch and
+   whenever the app comes back to the foreground. Bump both together. */
+const APP_VERSION = 19;
+
+async function checkVersion() {
+  try {
+    const res = await fetch('version.json?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return;
+    const { version } = await res.json();
+    if (version > APP_VERSION) $('updatePanel').hidden = false;
+  } catch (_) { /* offline: keep using the current version */ }
+}
+
+async function applyUpdate() {
+  const btn = $('updateBtn');
+  btn.disabled = true;
+  btn.textContent = '更新中…';
+  try {
+    if ('caches' in window) {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((k) => k.startsWith('bluebird-dubwise-')).map((k) => caches.delete(k)));
+    }
+    const files = ['./', 'index.html', 'style.css', 'app.js', 'sw.js'];
+    await Promise.all(files.map((f) => fetch(f, { cache: 'reload' })));
+  } catch (_) { /* reload anyway */ }
+  location.reload();
+}
+
+function initUpdateCheck() {
+  $('updateBtn').addEventListener('click', applyUpdate);
+  $('updateShareBtn').addEventListener('click', shareApp);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+  window.addEventListener('pageshow', (e) => { if (e.persisted) checkVersion(); });
+  checkVersion();
 }
 
 document.addEventListener('DOMContentLoaded', init);
